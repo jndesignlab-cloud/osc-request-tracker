@@ -1,141 +1,69 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>OSC Request Tracker</title>
-
-  <link rel="stylesheet" href="style.css">
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <meta name="theme-color" content="#406f27">
+ <meta name="description" content="Track the latest progress of your Panpacific University OSC request.">
+ <title>OSC Request Tracker | Panpacific University</title>
+ <link rel="stylesheet" href="style.css?v=2.0.18">
 </head>
 <body>
-
-  <div class="container">
-
-    <!-- LOGO + TITLE -->
-    <div class="header">
-      <img src="logo.svg" alt="Logo" class="logo">
-      <h1>OSC Request Tracker</h1>
-      <p>Track your request status</p>
+ <main class="container">
+  <header class="header">
+   <img src="logo.svg" alt="Panpacific University" class="logo">
+   <p class="eyebrow">PANPACIFIC UNIVERSITY · STRATEGIC COMMUNICATIONS</p>
+   <h1>OSC Request Tracker</h1>
+   <p>Check your request's latest progress directly from the OSC Workspace.</p>
+  </header>
+  <section class="search-box" aria-labelledby="track-heading">
+   <h2 id="track-heading">Find your request</h2>
+   <form id="track-form" autocomplete="on">
+    <div class="search-fields">
+     <label for="tracking-input">Tracking Number</label>
+     <input type="text" id="tracking-input" name="rid" placeholder="e.g. RID0483" maxlength="16" autocomplete="off" required spellcheck="false">
+     <label for="email-input">Requester Email</label>
+     <input type="email" id="email-input" name="email" placeholder="Email used on your request" maxlength="254" autocomplete="email" required>
     </div>
-
-    <!-- SEARCH -->
-    <div class="search-box">
-      <input type="text" id="tracking-input" placeholder="Enter Tracking Number">
-      <button id="track-btn">Track Status</button>
-    </div>
-
-    <!-- STATES -->
-    <div id="loading-state" class="hidden">Searching...</div>
-
-    <div id="error-state" class="hidden">
-      <p id="error-message"></p>
-    </div>
-
-    <div id="notfound-state" class="hidden"></div>
-
-    <!-- RESULT CARD -->
-    <div id="result-card" class="card hidden">
-
-      <!-- HEADER -->
-      <div class="card-header">
-        <div>
-          <span class="label">Tracking Number</span>
-          <h2 id="res-tracking">—</h2>
-        </div>
-
-        <strong id="res-status-badge" class="status-badge">—</strong>
-      </div>
-
-      <!-- REQUEST DETAILS -->
-      <div class="section">
-        <div class="section-title">Request Details</div>
-
-        <div class="row">
-          <span>Full Name</span>
-          <strong id="res-name">—</strong>
-        </div>
-
-        <div class="row">
-          <span>Request Type</span>
-          <strong id="res-type">—</strong>
-        </div>
-
-        <div class="row highlight">
-          <span>Project Title</span>
-          <strong id="res-title">—</strong>
-        </div>
-      </div>
-
-      <!-- ASSIGNMENT -->
-      <div class="section">
-        <div class="section-title">Assignment</div>
-
-        <div class="row">
-          <span>Person in Charge</span>
-          <strong id="res-assigned" class="chip">—</strong>
-        </div>
-      </div>
-
-      <!-- PROGRESS -->
-      <div class="section">
-        <div class="section-title">Progress</div>
-
-        <div class="timeline" id="status-timeline">
-
-          <div class="timeline-step" data-step="open">
-            <span></span>
-            <p>Open</p>
-          </div>
-
-          <div class="timeline-step" data-step="ongoing">
-            <span></span>
-            <p>Ongoing</p>
-          </div>
-
-          <div class="timeline-step" data-step="reviewing">
-            <span></span>
-            <p>Reviewing</p>
-          </div>
-
-          <div class="timeline-step" data-step="completed">
-            <span></span>
-            <p>Completed</p>
-          </div>
-
-        </div>
-      </div>
-
-      <!-- DATES -->
-      <div class="section">
-        <div class="section-title">Timeline</div>
-
-        <div class="row">
-          <span>Date Submitted</span>
-          <strong id="res-date-submitted">—</strong>
-        </div>
-
-        <div class="row">
-          <span>Date Needed</span>
-          <strong id="res-date-needed">—</strong>
-        </div>
-      </div>
-
-      <!-- QUEUE -->
-      <div class="section">
-        <div class="section-title">Queue</div>
-
-        <div class="row">
-          <span>Position</span>
-          <strong id="res-queue">—</strong>
-        </div>
-      </div>
-
-    </div>
-
-  </div>
-
-  <!-- IMPORTANT: script (2).js -->
-  <script src="script (2).js"></script>
-
+    <button type="submit" id="track-btn">Track Request <span aria-hidden="true">→</span></button>
+   </form>
+   <p class="privacy-hint">For privacy, enter the same email address used when the request was submitted. No password required.</p>
+  </section>
+  <div id="loading-state" class="hidden" role="status" aria-live="polite">Checking the latest OSC records…</div>
+  <div id="error-state" class="hidden" role="alert"><p id="error-message"></p></div>
+  <div id="notfound-state" class="hidden" role="status"></div>
+  <section id="result-card" class="card hidden" aria-label="Tracking result">
+   <div class="card-header">
+    <div><span class="label">Request ID</span><h2 id="res-tracking">—</h2></div>
+    <strong id="res-status-badge" class="status-badge">—</strong>
+   </div>
+   <div id="res-archive-note" class="status-note hidden" role="note"></div>
+   <div class="section">
+    <div class="section-title">Request details</div>
+    <div class="row"><span>Full Name</span><strong id="res-name">—</strong></div>
+    <div class="row"><span>Request Type</span><strong id="res-type">—</strong></div>
+    <div class="row highlight"><span>Project Title</span><strong id="res-title">—</strong></div>
+   </div>
+   <div class="section">
+    <div class="section-title">Assignment</div>
+    <div class="row"><span>Person in Charge</span><strong id="res-assigned" class="chip">—</strong></div>
+   </div>
+   <div class="section">
+    <div class="section-title">Request progress</div>
+    <ol class="timeline" id="status-timeline" aria-label="OSC processing milestones"></ol>
+    <p class="legend">✓ Recorded&nbsp; · &nbsp;○ Awaiting&nbsp; · &nbsp;– Not required</p>
+   </div>
+   <div class="section">
+    <div class="section-title">Important dates</div>
+    <div class="row"><span>Date Submitted</span><strong id="res-date-submitted">—</strong></div>
+    <div class="row"><span>Date Needed</span><strong id="res-date-needed">—</strong></div>
+    <div class="row"><span>Last Checked</span><strong id="res-last-checked">—</strong></div>
+   </div>
+   <p class="refresh-hint">Updates are read from Supabase. This page checks again every 2 minutes while open, or you can use Refresh.</p>
+   <button id="refresh-btn" class="refresh-btn" type="button">↻ Refresh status</button>
+  </section>
+  <footer class="footer"><strong>Office of Strategic Communications</strong><span>Panpacific University</span></footer>
+ </main>
+ <script src="script (2).js?v=2.0.18" defer></script>
 </body>
 </html>

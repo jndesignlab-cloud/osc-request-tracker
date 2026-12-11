@@ -1,174 +1,40 @@
-const API_URL = "https://script.google.com/macros/s/AKfycbzIRZyFxAgEkbNFlrVmeRgKyohYNTpHNrzgv8qFWRZIdmF72I4OXAxHVs_1auJgOftV/exec";
-
-const trackingInput = document.getElementById('tracking-input');
-const trackBtn = document.getElementById('track-btn');
-const loadingState = document.getElementById('loading-state');
-const errorState = document.getElementById('error-state');
-const errorMessage = document.getElementById('error-message');
-const notfoundState = document.getElementById('notfound-state');
-const resultCard = document.getElementById('result-card');
-
-const STATUS_CLASS_MAP = {
-  'open': 'status-open',
-  'ongoing': 'status-ongoing',
-  'reviewing': 'status-reviewing',
-  'hold': 'status-hold',
-  'completed': 'status-completed',
-  'declined/rejected': 'status-rejected',
-};
-
-function hideAll() {
-  loadingState.classList.add('hidden');
-  errorState.classList.add('hidden');
-  notfoundState.classList.add('hidden');
-  resultCard.classList.add('hidden');
+/* OSC Tracker v2.0.18 — read-only, Supabase-first, email-verified lookup. */
+'use strict';
+const API_URL = 'https://gqhgfhvljjvgvvjeeisz.supabase.co/functions/v1/osc-tracker';
+const $ = id => document.getElementById(id);
+const ridInput=$('tracking-input'),emailInput=$('email-input'),button=$('track-btn'),refreshButton=$('refresh-btn');
+const loading=$('loading-state'),errorBox=$('error-state'),notFound=$('notfound-state'),result=$('result-card');
+let lookup=null,busy=false;
+const stageNames=['Submitted','Confirmation','Received','Production','Deliverables','Closed'];
+const validRID=s=>/^RID\d{3,12}$/.test(s);
+const dateTime=s=>{if(!s)return '—';const t=new Date(s);return isNaN(t)?'—':new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(t);};
+const dateOnly=s=>{if(!s)return '—';if(/^\d{4}-\d{2}-\d{2}$/.test(s)){const d=new Date(s+'T12:00:00+08:00');return new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',year:'numeric',month:'short',day:'numeric'}).format(d);}return dateTime(s);};
+const setText=(id,value)=>{const el=$(id);if(el)el.textContent=String(value??'').trim()||'—';};
+function hideStates(){for(const e of [loading,errorBox,notFound,result])e.classList.add('hidden');}
+function showError(msg){hideStates();setText('error-message',msg||'Unable to check the request. Please try again.');errorBox.classList.remove('hidden');}
+function showNotFound(msg){hideStates();notFound.textContent=msg||'No matching request. Check the tracking ID and requester email.';notFound.classList.remove('hidden');}
+function badgeClass(status){const s=String(status||'').toLowerCase();if(s.includes('archiv'))return'status-archived';if(s.includes('reject')||s.includes('declin'))return'status-rejected';if(s.includes('complet')||s.includes('clos'))return'status-completed';if(s.includes('hold'))return'status-hold';if(s.includes('review'))return'status-reviewing';if(s.includes('ongoing')||s.includes('production')||s.includes('received'))return'status-ongoing';return'status-open';}
+function timelineHTML(stages){const list=$('status-timeline');list.replaceChildren();for(const s of stages){if(!stageNames.includes(s.key))continue;
+ const li=document.createElement('li');li.className='timeline-step '+(['done','active','recorded','skipped','pending'].includes(s.state)?s.state:'pending');
+ const marker=document.createElement('span');marker.className='timeline-marker';marker.setAttribute('aria-hidden','true');marker.textContent=s.state==='done'?'✓':s.state==='skipped'?'–':String(stageNames.indexOf(s.key)+1);
+ const c=document.createElement('div');c.className='timeline-content';const head=document.createElement('div');head.className='timeline-heading';const strong=document.createElement('strong');strong.textContent=s.key;const time=document.createElement('time');time.textContent=s.when?( /^\d{4}-\d{2}-\d{2}$/.test(s.when)?dateOnly(s.when):dateTime(s.when) ):'';
+ const p=document.createElement('p');p.textContent=s.note||'';head.append(strong,time);c.append(head,p);li.append(marker,c);list.append(li);
+ }}
+function showResult(data){hideStates();setText('res-tracking',data.tracking);setText('res-name',data.name);setText('res-type',data.type);setText('res-title',data.title);setText('res-assigned',data.assigned||'Not assigned yet');setText('res-date-submitted',dateTime(data.submitted_at));setText('res-date-needed',dateOnly(data.date_needed));setText('res-last-checked',dateTime(new Date().toISOString()));const badge=$('res-status-badge');badge.textContent=data.status||'Open';badge.className='status-badge '+badgeClass(data.status);
+ const notice=$('res-archive-note');notice.classList.toggle('hidden',!data.archived);notice.textContent=data.archived?'This request is archived in the OSC Workspace. Its last recorded milestones appear below.':'';
+ timelineHTML(Array.isArray(data.timeline)?data.timeline:[]);result.classList.remove('hidden');
 }
-
-function showLoading() {
-  hideAll();
-  loadingState.classList.remove('hidden');
-}
-
-function showError(msg) {
-  hideAll();
-  errorMessage.textContent = msg || 'Something went wrong. Please try again.';
-  errorState.classList.remove('hidden');
-}
-
-function showNotFound(msg) {
-  hideAll();
-  notfoundState.textContent = msg || 'No record found. Please check your tracking number.';
-  notfoundState.classList.remove('hidden');
-}
-
-function getStatusClass(status) {
-  const s = (status || '').toLowerCase().trim();
-
-  if (s.includes('declined') || s.includes('rejected')) return 'status-rejected';
-  if (s.includes('review')) return 'status-reviewing';
-  if (s.includes('ongoing')) return 'status-ongoing';
-  if (s.includes('hold')) return 'status-hold';
-  if (s.includes('complete')) return 'status-completed';
-  if (s.includes('open')) return 'status-open';
-
-  return 'status-open';
-}
-
-function updateTimeline(status) {
-  const s = (status || '').toLowerCase().trim();
-
-  let currentIndex = -1;
-
-  if (s.includes('open')) currentIndex = 0;
-  if (s.includes('ongoing')) currentIndex = 1;
-  if (s.includes('review')) currentIndex = 2;
-  if (s.includes('complete')) currentIndex = 3;
-
-  document.querySelectorAll('.timeline-step').forEach((step, index) => {
-    step.classList.remove('active', 'current', 'blocked');
-
-    if (s.includes('hold') || s.includes('declined') || s.includes('rejected')) {
-      step.classList.add('blocked');
-      return;
-    }
-
-    if (index <= currentIndex) step.classList.add('active');
-    if (index === currentIndex) step.classList.add('current');
-  });
-}
-
-function setText(id, value) {
-  const el = document.getElementById(id);
-  if (el) el.textContent = value || '—';
-}
-
-function formatQueue(position, total) {
-  if (!position || !total) return '—';
-
-  if (position === 1) {
-    return `1st in line (${total} request${total === 1 ? '' : 's'})`;
-  }
-
-  if (position === 2) {
-    return `2nd in line (${total} requests)`;
-  }
-
-  if (position === 3) {
-    return `3rd in line (${total} requests)`;
-  }
-
-  return `${position}th in line (${total} requests)`;
-}
-
-function showResult(data) {
-  hideAll();
-
-  setText('res-tracking', data.tracking);
-  setText('res-name', data.name);
-  setText('res-type', data.type);
-  setText('res-title', data.title);
-  setText('res-assigned', data.assigned);
-  setText('res-date-submitted', data.date_submitted);
-  setText('res-date-needed', data.date_needed);
-
-  const queueText = formatQueue(data.queue_position, data.total_open);
-  setText('res-queue', queueText);
-
-  const badge = document.getElementById('res-status-badge');
-  if (badge) {
-    badge.textContent = data.status || 'Unknown';
-    badge.className = 'status-badge ' + getStatusClass(data.status);
-  }
-
-  updateTimeline(data.status);
-
-  resultCard.classList.remove('hidden');
-}
-
-async function trackApplication() {
-  const trackingNumber = trackingInput.value.trim();
-
-  if (!trackingNumber) {
-    trackingInput.focus();
-    trackingInput.style.borderColor = '#dc2626';
-    setTimeout(() => {
-      trackingInput.style.borderColor = '';
-    }, 1200);
-    return;
-  }
-
-  trackBtn.disabled = true;
-  showLoading();
-
-  try {
-    const response = await fetch(`${API_URL}?tracking=${encodeURIComponent(trackingNumber)}`);
-
-    if (!response.ok) {
-      throw new Error(`Server responded with status ${response.status}`);
-    }
-
-    const json = await response.json();
-
-    if (json && json.found === true && json.data) {
-      showResult(json.data);
-    } else {
-      showNotFound(json.message);
-    }
-
-  } catch (err) {
-    showError('Something went wrong. Please try again.');
-    console.error('[Tracker] Fetch error:', err);
-  } finally {
-    trackBtn.disabled = false;
-  }
-}
-
-trackBtn.addEventListener('click', trackApplication);
-
-trackingInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') trackApplication();
-});
-
-trackingInput.addEventListener('input', () => {
-  trackingInput.style.borderColor = '';
-});
+async function trackApplication(silent=false){if(busy)return;const rid=ridInput.value.trim().toUpperCase(),email=emailInput.value.trim().toLowerCase();if(!validRID(rid)){if(!silent)showError('Enter a valid Request ID, for example RID0483.');return;}if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){if(!silent)showError('Enter the requester email address used on the OSC form.');return;}
+ busy=true;button.disabled=true;refreshButton.disabled=true;loading.classList.toggle('hidden',silent);
+ if(!silent)hideStates(),loading.classList.remove('hidden');
+ try{const response=await fetch(API_URL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({rid,email}),cache:'no-store'});const json=await response.json().catch(()=>({success:false,message:'The tracker returned an unexpected response.'}));
+ if(response.status===429)throw Error('Too many checks for this request. Please try again in a few minutes.');
+ if(!response.ok||json.success!==true)throw Error(json.message||'Unable to reach the OSC Tracker.');
+ if(json.found&&json.data){lookup={rid,email};showResult(json.data);}else{lookup=null;showNotFound('No matching request. Check the tracking ID and requester email.');}
+ }catch(e){if(!silent||result.classList.contains('hidden'))showError(e.message||'Request lookup failed.');else setText('res-last-checked','Unable to refresh');console.error('[OSC Tracker]',e);}
+ finally{busy=false;button.disabled=false;refreshButton.disabled=false;loading.classList.add('hidden');}}
+$('track-form').addEventListener('submit',e=>{e.preventDefault();trackApplication();});
+refreshButton.addEventListener('click',()=>trackApplication());
+const ridParam=new URLSearchParams(location.search).get('rid');if(ridParam&&validRID(ridParam.toUpperCase()))ridInput.value=ridParam.toUpperCase();
+// Quiet refresh only when the page remains open. Does not write to Supabase.
+setInterval(()=>{if(!document.hidden&&lookup&&!busy&&ridInput.value.trim().toUpperCase()===lookup.rid&&emailInput.value.trim().toLowerCase()===lookup.email)trackApplication(true);},120000);
